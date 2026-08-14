@@ -1,68 +1,57 @@
-const path = require("path");
-const {ipcRenderer} = require("electron");
+'use strict';
+
+const path = require('path');
+const { ipcRenderer } = require('electron');
+
+// spell-check runs in the editor renderer. electron.remote is gone.
+// Chevron main implements atom-app-get-path-sync (same names as app.getPath).
 const app = {
-  getPath: (name) => ipcRenderer.sendSync("atom-app-get-path-sync", name)
+  getPath(name) {
+    return ipcRenderer.sendSync('atom-app-get-path-sync', name);
+  }
 };
 
 /**
- * Returns an absolute path from the given spec.
- *
- * @param {string} spec A path specifier which may be an absolute,
- *    pseudo-drive, or relative path.
- * @returns {string} An absolute path of the given spec.
+ * Absolute path from a spec: absolute, `~`, or a pseudo-drive
+ * (`home:`, `config:`, `desktop:`, `documents:`, `downloads:`, `application:`).
  */
-exports.getPath = function(spec) {
-    // If the spec is blank, then just return it. If it starts with an absolute
-    // path (`/` or `\`), then we don't have to do anything.
-    if (!spec || spec[0] === '/' || spec[0] === '\\') {
-        return spec;
-    }
+exports.getPath = function getPath(spec) {
+  if (!spec || spec[0] === '/' || spec[0] === '\\') {
+    return spec;
+  }
 
-    // Check to see if we have a pseudo-directory first.
-    var match = spec.match(/^(~|[\w-]+:)?\/*(.*)$/);
+  const match = spec.match(/^(~|[\w-]+:)?\/*(.*)$/);
+  if (!match) {
+    return path.join(process.cwd(), spec);
+  }
 
-    if (!match) {
-        // No match, so just make this directory relative to the current
-        // working directory.
-        return path.join(process.cwd(), spec);
-    }
+  const normalized = match[1].toLowerCase().replace(/[:-]/g, '');
+  let root;
+  switch (normalized) {
+    case 'application':
+      root = app.getPath('exe');
+      break;
+    case 'home':
+    case '~':
+      root = app.getPath('home');
+      break;
+    case 'config':
+      root = app.getPath('userData');
+      break;
+    case 'desktop':
+      root = app.getPath('desktop');
+      break;
+    case 'documents':
+      root = app.getPath('documents');
+      break;
+    case 'downloads':
+      root = app.getPath('downloads');
+      break;
+    case 'project':
+      throw new Error(
+        'Cannot use `project:` paths with global path specifications'
+      );
+  }
 
-    // We have an apparent pseudo-drive, so normalize it and attempt to match
-    // it against our known values.
-    const normalized = match[1].toLowerCase().replace(/[:-]/g, "");
-    let root;
-
-    switch (normalized) {
-        case "application":
-            // For the application, we use `getPath("exe")` instead of
-            // `getAppPath()` becuase the EXE is what the user runs instead of
-            // the working folder which is what the latter returns.
-            root = app.getPath("exe");
-            break;
-        case "home":
-        case "~":
-            root = app.getPath("home");
-            break;
-        case "config":
-            root = app.getPath("userData");
-            break;
-        case "desktop":
-            root = app.getPath("desktop");
-            break;
-        case "documents":
-            root = app.getPath("documents");
-            break;
-        case "downloads":
-            root = app.getPath("downloads");
-            break;
-        case "project":
-            throw new Error(
-                "Cannot use `project:` paths with global path specifications");
-    }
-
-    // If we don't have a root, then just pass it on. Otherwise, join the
-    // relative path and use that.
-    return !!root
-        ? path.join(root, match[2])
-        : spec;
-}
+  return root ? path.join(root, match[2]) : spec;
+};

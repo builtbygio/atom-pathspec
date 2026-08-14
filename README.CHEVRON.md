@@ -1,5 +1,6 @@
-# atom-pathspec (Chevron fork)
+# atom-pathspec (Chevron)
 
-Fork of `atom-pathspec@0.0.0`. `electron.remote.app.getPath` is replaced
-with `ipcRenderer.sendSync('atom-app-get-path-sync')` so spell-check path
-specs work without Electron remote.
+**Required export:** `getPath(spec)` for spell-check.
+
+Must use `ipcRenderer.sendSync('atom-app-get-path-sync', name)` — not
+`electron.remote.app`. Only used from the editor renderer.
